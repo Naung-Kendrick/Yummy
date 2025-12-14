@@ -1,7 +1,19 @@
 import { Recipe, NotebookEntry } from '../types';
+import { db } from '../firebase';
+import {
+  collection,
+  getDocs,
+  addDoc,
+  doc,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  query,
+  orderBy
+} from 'firebase/firestore';
 
-// In a real production app, this would import Firebase/Firestore SDKs.
-// For this standalone demo to run immediately on any machine, we use LocalStorage.
+// By default the demo used LocalStorage. We'll attempt Firestore first,
+// and gracefully fall back to LocalStorage if Firestore operations fail.
 
 // Changed key to v3 to ensure Ta'ang recipes load for the user
 const STORAGE_KEY = 'yummy_recipes_v3';
@@ -222,83 +234,150 @@ const NOTEBOOK_SEED_DATA: NotebookEntry[] = [
 // --- RECIPE FUNCTIONS ---
 
 export const getRecipes = async (): Promise<Recipe[]> => {
-  // Simulate network delay for realism
-  await new Promise(resolve => setTimeout(resolve, 300));
-  const data = localStorage.getItem(STORAGE_KEY);
-  
-  if (!data) {
-    // Return seed data if empty so the user sees examples immediately
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(SEED_DATA));
+  // Prefer Firestore if available
+  try {
+    const col = collection(db, 'recipes');
+    const q = query(col, orderBy('createdAt', 'desc'));
+    const snap = await getDocs(q);
+    if (!snap.empty) {
+      const recipes: Recipe[] = snap.docs.map(d => ({ id: d.id, ...(d.data() as any) }));
+      return recipes.map(r => ({ ...r, category: r.category || 'Other' }));
+    }
+    // If Firestore collection empty, fall back to seed data (and seed Firestore in background)
+    // Return seed immediately for UX
+    // Also write seeds to Firestore (best-effort)
+    (async () => {
+      try {
+        for (const s of SEED_DATA) {
+          const docRef = doc(col);
+          await setDoc(docRef, { ...s, createdAt: s.createdAt || Date.now() });
+        }
+      } catch (e) {
+        // ignore seeding errors
+        // eslint-disable-next-line no-console
+        console.warn('Failed to seed Firestore recipes:', e?.message || e);
+      }
+    })();
     return SEED_DATA;
+  } catch (err) {
+    // Firestore not available — fallback to localStorage
+    await new Promise(resolve => setTimeout(resolve, 300));
+    const data = localStorage.getItem(STORAGE_KEY);
+    if (!data) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(SEED_DATA));
+      return SEED_DATA;
+    }
+    const recipes = JSON.parse(data);
+    return recipes.map((r: any) => ({ ...r, category: r.category || 'Other' }));
   }
-
-  const recipes = JSON.parse(data);
-  
-  // Migration: Ensure all recipes have a category (for old data)
-  return recipes.map((r: any) => ({
-    ...r,
-    category: r.category || 'Other'
-  }));
 };
 
 export const saveRecipe = async (recipe: Omit<Recipe, 'id' | 'createdAt'>): Promise<Recipe> => {
-  await new Promise(resolve => setTimeout(resolve, 300));
-  const recipes = await getRecipes();
-  const newRecipe: Recipe = {
-    ...recipe,
-    id: crypto.randomUUID(),
-    createdAt: Date.now(),
-  };
-  recipes.unshift(newRecipe);
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(recipes));
-  return newRecipe;
+  try {
+    const col = collection(db, 'recipes');
+    const createdAt = Date.now();
+    const docRef = await addDoc(col, { ...recipe, createdAt });
+    const newRecipe: Recipe = { id: docRef.id, ...recipe, createdAt };
+    return newRecipe;
+  } catch (err) {
+    // fallback to localStorage
+    await new Promise(resolve => setTimeout(resolve, 300));
+    const recipes = await getRecipes();
+    const newRecipe: Recipe = {
+      ...recipe,
+      id: crypto.randomUUID(),
+      createdAt: Date.now(),
+    };
+    recipes.unshift(newRecipe);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(recipes));
+    return newRecipe;
+  }
 };
 
 export const updateRecipe = async (updatedRecipe: Recipe): Promise<void> => {
-  await new Promise(resolve => setTimeout(resolve, 300));
-  const recipes = await getRecipes();
-  const index = recipes.findIndex(r => r.id === updatedRecipe.id);
-  if (index !== -1) {
-    recipes[index] = updatedRecipe;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(recipes));
+  try {
+    const docRef = doc(db, 'recipes', updatedRecipe.id);
+    await updateDoc(docRef, { ...updatedRecipe });
+  } catch (err) {
+    await new Promise(resolve => setTimeout(resolve, 300));
+    const recipes = await getRecipes();
+    const index = recipes.findIndex(r => r.id === updatedRecipe.id);
+    if (index !== -1) {
+      recipes[index] = updatedRecipe;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(recipes));
+    }
   }
 };
 
 export const deleteRecipe = async (id: string): Promise<void> => {
-  await new Promise(resolve => setTimeout(resolve, 300));
-  const recipes = await getRecipes();
-  const filtered = recipes.filter(r => r.id !== id);
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(filtered));
+  try {
+    const docRef = doc(db, 'recipes', id);
+    await deleteDoc(docRef);
+  } catch (err) {
+    await new Promise(resolve => setTimeout(resolve, 300));
+    const recipes = await getRecipes();
+    const filtered = recipes.filter(r => r.id !== id);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(filtered));
+  }
 };
 
 // --- NOTEBOOK FUNCTIONS ---
 
 export const getNotebookEntries = async (): Promise<NotebookEntry[]> => {
-  await new Promise(resolve => setTimeout(resolve, 300));
-  const data = localStorage.getItem(NOTEBOOK_KEY);
-  if (!data) {
-    localStorage.setItem(NOTEBOOK_KEY, JSON.stringify(NOTEBOOK_SEED_DATA));
+  try {
+    const col = collection(db, 'notebook');
+    const q = query(col, orderBy('createdAt', 'desc'));
+    const snap = await getDocs(q);
+    if (!snap.empty) {
+      return snap.docs.map(d => ({ id: d.id, ...(d.data() as any) }));
+    }
+    // seed firestore notebook in background
+    (async () => {
+      try {
+        for (const s of NOTEBOOK_SEED_DATA) {
+          const docRef = doc(col);
+          await setDoc(docRef, { ...s, createdAt: s.createdAt || Date.now() });
+        }
+      } catch (e) {
+        // ignore
+      }
+    })();
     return NOTEBOOK_SEED_DATA;
+  } catch (err) {
+    await new Promise(resolve => setTimeout(resolve, 300));
+    const data = localStorage.getItem(NOTEBOOK_KEY);
+    if (!data) {
+      localStorage.setItem(NOTEBOOK_KEY, JSON.stringify(NOTEBOOK_SEED_DATA));
+      return NOTEBOOK_SEED_DATA;
+    }
+    return JSON.parse(data);
   }
-  return JSON.parse(data);
 };
 
 export const saveNotebookEntry = async (entry: Omit<NotebookEntry, 'id' | 'createdAt'>): Promise<NotebookEntry> => {
-  await new Promise(resolve => setTimeout(resolve, 300));
-  const entries = await getNotebookEntries();
-  const newEntry: NotebookEntry = {
-    ...entry,
-    id: crypto.randomUUID(),
-    createdAt: Date.now(),
-  };
-  entries.unshift(newEntry);
-  localStorage.setItem(NOTEBOOK_KEY, JSON.stringify(entries));
-  return newEntry;
+  try {
+    const col = collection(db, 'notebook');
+    const createdAt = Date.now();
+    const docRef = await addDoc(col, { ...entry, createdAt });
+    return { id: docRef.id, ...entry, createdAt };
+  } catch (err) {
+    await new Promise(resolve => setTimeout(resolve, 300));
+    const entries = await getNotebookEntries();
+    const newEntry: NotebookEntry = { ...entry, id: crypto.randomUUID(), createdAt: Date.now() };
+    entries.unshift(newEntry);
+    localStorage.setItem(NOTEBOOK_KEY, JSON.stringify(entries));
+    return newEntry;
+  }
 };
 
 export const deleteNotebookEntry = async (id: string): Promise<void> => {
-  await new Promise(resolve => setTimeout(resolve, 300));
-  const entries = await getNotebookEntries();
-  const filtered = entries.filter(e => e.id !== id);
-  localStorage.setItem(NOTEBOOK_KEY, JSON.stringify(filtered));
+  try {
+    const docRef = doc(db, 'notebook', id);
+    await deleteDoc(docRef);
+  } catch (err) {
+    await new Promise(resolve => setTimeout(resolve, 300));
+    const entries = await getNotebookEntries();
+    const filtered = entries.filter(e => e.id !== id);
+    localStorage.setItem(NOTEBOOK_KEY, JSON.stringify(filtered));
+  }
 };

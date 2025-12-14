@@ -21,17 +21,17 @@ export const CookingQuotes: React.FC = () => {
 
   return (
     <div className="w-full mt-6">
-      <div className="mx-auto max-w-[1100px] p-6 rounded-2xl border border-stone-100 bg-orange-50 shadow-sm flex items-center justify-between gap-4">
+      <div className="mx-auto max-w-full sm:max-w-[1100px] p-4 sm:p-6 rounded-2xl border border-stone-100 bg-orange-50 shadow-sm flex flex-col sm:flex-row items-center sm:justify-between gap-4">
         <div className="flex-1">
-          <p className="text-stone-800 italic font-serif text-xl">“{QUOTES[idx].text}”</p>
+          <p className="text-stone-800 italic font-serif text-base sm:text-xl">“{QUOTES[idx].text}”</p>
           {QUOTES[idx].author && (
             <p className="mt-2 text-sm text-stone-500">— {QUOTES[idx].author}</p>
           )}
         </div>
-        <div className="flex-shrink-0">
+        <div className="flex-shrink-0 mt-3 sm:mt-0">
           <button
             onClick={next}
-            className="px-3 py-2 bg-white border border-stone-200 rounded-md text-sm font-bold text-orange-600 hover:bg-orange-500 hover:text-white transition-colors"
+            className="px-3 py-1 text-sm bg-white border border-stone-200 rounded-md font-bold text-orange-600 hover:bg-orange-500 hover:text-white transition-colors"
           >
             Next
           </button>

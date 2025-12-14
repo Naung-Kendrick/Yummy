@@ -324,8 +324,8 @@ export default function App() {
                   </div>
 
                     {/* Time Filter - circular 'wall clock' style */}
-                    <div className="relative self-start md:self-auto">
-                      <div className="w-44 h-44 rounded-full bg-stone-50 p-4 border border-stone-200 flex items-center justify-center relative">
+                    <div className="hidden md:block relative self-start md:self-auto">
+                      <div className="w-36 h-36 md:w-44 md:h-44 rounded-full bg-stone-50 p-3 md:p-4 border border-stone-200 flex items-center justify-center relative mx-auto md:mx-0">
                         <div className="absolute top-3 left-4 text-xs text-stone-400 flex items-center gap-1">
                           <Filter size={12} />
                           <span className="uppercase font-bold tracking-wider">Time</span>
@@ -334,7 +334,7 @@ export default function App() {
                         {/* Center (Any) */}
                         <button
                           onClick={() => setTimeFilter(null)}
-                          className={`w-14 h-14 rounded-full flex items-center justify-center text-sm font-bold transition-colors shadow-md ${
+                          className={`w-12 h-12 md:w-14 md:h-14 rounded-full flex items-center justify-center text-sm font-bold transition-colors shadow-md ${
                             timeFilter === null ? 'bg-orange-500 text-white' : 'bg-white text-stone-700'
                           }`}
                         >
@@ -343,14 +343,14 @@ export default function App() {
 
                         {/* Clock hand */}
                         <div
-                          className="absolute w-[2px] h-16 bg-orange-500 origin-bottom rounded-sm"
+                          className="absolute w-[2px] h-12 md:h-16 bg-orange-500 origin-bottom rounded-sm transition-transform duration-500"
                           style={{ transform: `rotate(${timeFilter === null ? 0 : timeFilter === 30 ? -45 : 45}deg)`, bottom: '42%' }}
                         />
 
                         {/* Left (30m) */}
                         <button
                           onClick={() => setTimeFilter(30)}
-                          className={`absolute left-6 top-1/2 transform -translate-y-1/2 w-10 h-10 rounded-full flex items-center justify-center text-xs font-bold transition-colors border border-stone-200 ${
+                          className={`absolute left-5 md:left-6 top-1/2 transform -translate-y-1/2 w-8 h-8 md:w-10 md:h-10 rounded-full flex items-center justify-center text-[10px] md:text-xs font-bold transition-colors border border-stone-200 ${
                             timeFilter === 30 ? 'bg-orange-500 text-white' : 'bg-white text-stone-600'
                           }`}
                         >
@@ -360,7 +360,7 @@ export default function App() {
                         {/* Right (60m) */}
                         <button
                           onClick={() => setTimeFilter(60)}
-                          className={`absolute right-6 top-1/2 transform -translate-y-1/2 w-10 h-10 rounded-full flex items-center justify-center text-xs font-bold transition-colors border border-stone-200 ${
+                          className={`absolute right-5 md:right-6 top-1/2 transform -translate-y-1/2 w-8 h-8 md:w-10 md:h-10 rounded-full flex items-center justify-center text-[10px] md:text-xs font-bold transition-colors border border-stone-200 ${
                             timeFilter === 60 ? 'bg-orange-500 text-white' : 'bg-white text-stone-600'
                           }`}
                         >
